@@ -1,0 +1,9 @@
+Flask
+Flask-Cors
+Flask-SQLAlchemy
+PyMuPDF
+python-docx
+Pillow
+pytesseract
+spacy
+werkzeug
