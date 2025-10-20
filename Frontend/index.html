@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Victory Resume Parser</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/wordcloud@1.2.2/src/wordcloud2.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <div class="logo-container">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="transform: rotate(180deg);">
+                    <path d="M4 15.25L12 20.25L20 15.25" stroke="#4a5568" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M4 9.25L12 14.25L20 9.25L12 4.25L4 9.25Z" stroke="#22c55e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <div style="display: flex; flex-direction: column; line-height: 1;">
+                    <span style="font-weight: 700; font-size: 1rem;">TEAM VICTORY</span>
+                    <span style="font-size: 0.9rem; font-weight: 500;">Resume Parser</span>
+                </div>
+            </div>
+            <nav class="main-nav">
+                <a href="#" class="nav-link active" data-page="upload">Upload</a>
+                <a href="#" class="nav-link" data-page="candidates">Candidates</a>
+                <a href="#" class="nav-link" data-page="analytics">Analytics</a>
+            </nav>
+            <div class="user-profile">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+            </div>
+        </header>
+        <main class="app-main">
+            <div id="upload-page" class="page active-page">
+                <div class="upload-grid">
+                    <div class="upload-main-column">
+                        <div id="upload-box" class="upload-box">
+                            <div class="upload-icon"><svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg></div>
+                            <h2>Drag & Drop Resume Files Here</h2>
+                            <button id="upload-btn" class="btn-primary">Upload Files</button>
+                            <p class="formats">Supported Formats: PDF, DOCX, PNG, JPG, TXT</p>
+                            <input type="file" id="resume-input" multiple accept=".pdf,.docx,.png,.jpg,.jpeg,.txt" hidden>
+                        </div>
+                        <div class="dashboard-widgets-grid">
+                            <div id="candidate-previews" class="analytics-card"><div class="preview-content"><p class="placeholder-text">The latest parsed candidate will appear here.</p></div></div>
+                            <div id="quick-insights" class="analytics-card"><div class="insights-content"></div></div>
+                        </div>
+                    </div>
+                    <div class="processing-queue-wrapper">
+                        <h3>Processing Queue</h3>
+                        <div id="processing-queue" class="processing-queue"></div>
+                    </div>
+                </div>
+            </div>
+            <div id="candidates-page" class="page">
+                 <div class="candidates-header">
+                    <h2>Candidates</h2>
+                    <div class="filter-controls">
+                        <input type="text" id="search-candidates" placeholder="Search Candidates...">
+                        <button class="btn-secondary">Filter</button>
+                    </div>
+                </div>
+                <div class="candidates-table-container">
+                    <table class="candidates-table">
+                        <thead>
+                            <tr>
+                                <th>Candidate</th>
+                                <th>Skills Match</th>
+                                <th>Soft Skills</th>
+                                <th>Experience</th>
+                                <th>Location</th>
+                            </tr>
+                        </thead>
+                        <tbody id="candidates-tbody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="candidate-detail-page" class="page">
+            </div>
+            <div id="analytics-page" class="page">
+                <div class="analytics-header">
+                    <h2>Analytics Dashboard</h2>
+                    <div class="filter-controls">
+                        <button class="btn-secondary">Last 30 days</button>
+                        <button class="btn-primary">Export Report</button>
+                    </div>
+                </div>
+                <div class="analytics-grid">
+                    <div class="analytics-card full-width"><h3>Resume Uploads</h3><div class="stats-container"><div class="stat-item"><span id="total-resumes" class="stat-value">0</span><span class="stat-label">Total Resumes</span></div><div class="stat-item"><span id="parsed-successfully" class="stat-value">0</span><span class="stat-label">Parsed Successfully</span></div><div class="stat-item"><span id="failed-parses" class="stat-value">0</span><span class="stat-label">Failed Parses</span></div><div class="stat-item"><span id="avg-parse-time" class="stat-value">0s</span><span class="stat-label">Avg. Parse Time</span></div></div></div>
+                    <div class="analytics-card chart-card"><h3>Skills Distribution</h3><div class="chart-container"><canvas id="skills-chart"></canvas></div></div>
+                    <div class="analytics-card chart-card"><h3>Experience Breakdown</h3><div class="chart-container"><canvas id="experience-chart"></canvas></div></div>
+                    <div class="analytics-card chart-card"><h3>Top Keywords</h3><div class="chart-container wordcloud-container"><canvas id="keywords-wordcloud"></canvas></div></div>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
