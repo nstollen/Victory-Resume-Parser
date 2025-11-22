@@ -1,7 +1,7 @@
 import re
 import spacy
 from docx import Document
-import fitz
+import fitz 
 import pytesseract
 from PIL import Image
 import io
@@ -16,7 +16,8 @@ try:
     nlp = spacy.load('en_core_web_sm')
 except OSError:
     print("Downloading 'en_core_web_sm' model...")
-    spacy.cli.download('en_core_web_sm')
+    from spacy.cli import download
+    download('en_core_web_sm')
     nlp = spacy.load('en_core_web_sm')
 
 def extract_text_from_stream(file_stream, file_extension):
@@ -73,40 +74,85 @@ def estimate_experience_level(text):
         return "Senior"
     if any(keyword in text_lower for keyword in ['junior', 'entry-level', 'intern']):
         return "Junior"
+    
     year_matches = re.findall(r'\b(\d+)\s+years\b', text_lower)
     if year_matches:
         years = max([int(y) for y in year_matches])
         if years > 8: return "Senior"
         if years > 3: return "Mid-Level"
         return "Junior"
+    
     return "Mid-Level"
 
 def extract_skills(text, skill_type='hard'):
+    
     HARD_SKILLS = [
         'python', 'java', 'c#', 'c++', 'javascript', 'typescript', 'ruby', 'go', 'swift', 'kotlin', 'php', 'rust',
-        'react', 'angular', 'vue', 'svelte', 'next.js', 'node.js', 'express', 'django', 'flask', 'spring', 'ruby on rails',
-        'sql', 'mysql', 'postgresql', 'mongodb', 'redis', 'cassandra', 'firebase', 'sqlite',
-        'aws', 'azure', 'google cloud', 'gcp', 'docker', 'kubernetes', 'terraform', 'ansible', 'jenkins', 'git', 'github',
-        'html', 'css', 'sass', 'less', 'tailwind css',
-        'machine learning', 'deep learning', 'tensorflow', 'pytorch', 'scikit-learn', 'pandas', 'numpy', 'data analysis',
-        'project management', 'agile', 'scrum', 'jira', 'confluence', 'figma',
-        'rest api', 'graphql', 'devops', 'ci/cd', 'system design', 'algorithms', 'data structures'
-    ]
-    SOFT_SKILLS = [
-        'communication', 'teamwork', 'leadership', 'problem-solving', 'creativity', 'adaptability', 'work ethic', 
-        'time management', 'collaboration', 'critical thinking', 'interpersonal skills', 'emotional intelligence'
+        'react', 'angular', 'vue', 'svelte', 'next.js', 'node.js', 'express', 'django', 'flask', 'spring',
+        'sql', 'mysql', 'postgresql', 'mongodb', 'redis', 'firebase', 'sqlite',
+        'aws', 'azure', 'google cloud', 'gcp', 'docker', 'kubernetes', 'terraform', 'jenkins', 'git', 'github',
+        'html', 'css', 'sass', 'tailwind css', 'machine learning', 'tensorflow', 'pytorch', 'pandas', 'numpy',
+        'agile', 'scrum', 'jira', 'confluence', 'figma', 'rest api', 'graphql', 'devops'
     ]
     
-    skill_db = HARD_SKILLS if skill_type == 'hard' else SOFT_SKILLS
+    SOFT_SKILLS_DATA = {
+        'Communication': ['communication', 'presented', 'negotiated', 'wrote', 'verbal', 'public speaking', 'client facing'],
+        'Teamwork': ['teamwork', 'collaborated', 'team player', 'cross-functional', 'partnered', 'supported team'],
+        'Leadership': ['leadership', 'led', 'managed', 'supervised', 'mentored', 'directed', 'spearheaded'],
+        'Problem-Solving': ['problem-solving', 'troubleshooting', 'analysis', 'resolved issues', 'debugged', 'optimized'],
+        'Creativity': ['creativity', 'designed', 'innovated', 'brainstormed', 'conceptualized', 'original'],
+        'Adaptability': ['adaptability', 'flexible', 'fast learner', 'agile environment', 'handled change'],
+        'Time Management': ['time management', 'prioritized', 'deadlines', 'scheduled', 'planned'],
+        'Critical Thinking': ['critical thinking', 'evaluated', 'strategic', 'decision making', 'assessed risks'],
+        'Work Ethic': ['work ethic', 'reliable', 'dedicated', 'passionate', 'motivated', 'self-starter']
+    }
+    
     found_skills = set()
     text_lower = text.lower()
-    for skill in skill_db:
-        if re.search(r'\b' + re.escape(skill) + r'\b', text_lower):
-            if skill.lower() in ['aws', 'gcp', 'sql', 'html', 'css']:
-                found_skills.add(skill.upper())
-            else:
-                found_skills.add(skill.replace('.js', '').title())
+    
+    if skill_type == 'hard':
+        for skill in HARD_SKILLS:
+            if re.search(r'\b' + re.escape(skill) + r'\b', text_lower):
+                if skill.lower() in ['aws', 'gcp', 'sql', 'html', 'css', 'api']:
+                    found_skills.add(skill.upper())
+                else:
+                    found_skills.add(skill.title())
+    else:
+        for skill, keywords in SOFT_SKILLS_DATA.items():
+            for keyword in keywords:
+                if re.search(r'\b' + re.escape(keyword) + r'\b', text_lower):
+                    found_skills.add(skill)
+                    break 
+                    
     return sorted(list(found_skills))
+
+def rate_soft_skills(text):
+    SOFT_SKILLS_DATA = {
+        'Communication': ['communication', 'presented', 'negotiated', 'wrote', 'verbal', 'public speaking', 'client facing'],
+        'Teamwork': ['teamwork', 'collaborated', 'team player', 'cross-functional', 'partnered', 'supported team'],
+        'Leadership': ['leadership', 'led', 'managed', 'supervised', 'mentored', 'directed', 'spearheaded'],
+        'Problem-Solving': ['problem-solving', 'troubleshooting', 'analysis', 'resolved issues', 'debugged', 'optimized'],
+        'Creativity': ['creativity', 'designed', 'innovated', 'brainstormed', 'conceptualized', 'original'],
+        'Adaptability': ['adaptability', 'flexible', 'fast learner', 'agile environment', 'handled change'],
+        'Time Management': ['time management', 'prioritized', 'deadlines', 'scheduled', 'planned'],
+        'Critical Thinking': ['critical thinking', 'evaluated', 'strategic', 'decision making', 'assessed risks'],
+        'Work Ethic': ['work ethic', 'reliable', 'dedicated', 'passionate', 'motivated', 'self-starter']
+    }
+
+    ratings = {}
+    text_lower = text.lower()
+    
+    for skill, keywords in SOFT_SKILLS_DATA.items():
+        hits = 0
+        for keyword in keywords:
+            matches = re.findall(r'\b' + re.escape(keyword) + r'\b', text_lower)
+            hits += len(matches)
+        
+        if hits > 0:
+            rating = min(hits, 5)
+            ratings[skill] = rating
+            
+    return ratings
 
 def parse_resume(file_stream, file_extension):
     text = extract_text_from_stream(file_stream, file_extension)
@@ -123,6 +169,7 @@ def parse_resume(file_stream, file_extension):
         },
         "skills": extract_skills(text, 'hard'),
         "soft_skills": extract_skills(text, 'soft'),
+        "soft_skills_ratings": rate_soft_skills(text), 
         "experience_level": estimate_experience_level(text),
         "raw_text": text
     }
