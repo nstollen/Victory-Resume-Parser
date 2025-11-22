@@ -1,19 +1,64 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const API_URL = '/api'; 
+    const API_URL = 'http://127.0.0.1:5000'; 
     let skillsChart = null;
     let experienceChart = null;
-    let allCandidatesCache = [];
+    let allCandidatesCache = []; 
 
     const pages = document.querySelectorAll('.page');
     const navLinks = document.querySelectorAll('.nav-link');
+    
     const uploadBox = document.getElementById('upload-box');
     const fileInput = document.getElementById('resume-input');
     const uploadBtn = document.getElementById('upload-btn');
     const processingQueue = document.getElementById('processing-queue');
+    const queueCount = document.getElementById('queue-count');
+    
     const candidatesTbody = document.getElementById('candidates-tbody');
     const searchInput = document.getElementById('search-candidates');
     const candidateDetailPage = document.getElementById('candidate-detail-page');
     
+    const candidatePreviewsContainer = document.getElementById('candidate-previews')?.querySelector('.preview-content');
+    const quickInsightsContainer = document.getElementById('quick-insights')?.querySelector('.insights-content');
+    
+    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+    const mainNav = document.getElementById('main-nav');
+    const profileBtn = document.getElementById('profile-btn');
+    const profileDropdown = document.getElementById('profile-dropdown');
+    const themeToggle = document.getElementById('theme-toggle');
+
+    if (mobileMenuBtn && mainNav) {
+        mobileMenuBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            mainNav.classList.toggle('show-mobile');
+        });
+        
+        document.addEventListener('click', (e) => {
+            if (!mainNav.contains(e.target) && !mobileMenuBtn.contains(e.target)) {
+                mainNav.classList.remove('show-mobile');
+            }
+        });
+    }
+
+    if (profileBtn && profileDropdown) {
+        profileBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            profileDropdown.classList.toggle('show');
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!profileBtn.contains(e.target) && !profileDropdown.contains(e.target)) {
+                profileDropdown.classList.remove('show');
+            }
+        });
+    }
+
+    if (themeToggle) {
+        themeToggle.addEventListener('click', (e) => {
+            e.preventDefault();
+            document.body.classList.toggle('dark-theme');
+        });
+    }
+
     function navigateTo(pageId, candidateId = null) {
         pages.forEach(p => p.classList.remove('active-page'));
         navLinks.forEach(l => l.classList.remove('active'));
@@ -24,12 +69,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (pageId === 'candidate-detail' && candidateId) {
             fetchCandidateDetails(candidateId);
             targetPage = candidateDetailPage;
-            activeLink = document.querySelector(`.nav-link[data-page="candidates"]`);
+            activeLink = document.querySelector(`.nav-link[data-page="candidates"]`); 
         }
         
         if(targetPage) targetPage.classList.add('active-page');
         if(activeLink) activeLink.classList.add('active');
 
+        if (mainNav) mainNav.classList.remove('show-mobile');
+
+        if (pageId === 'upload') fetchQuickInsights();
         if (pageId === 'candidates') fetchCandidates();
         if (pageId === 'analytics') requestAnimationFrame(fetchAnalytics);
     }
@@ -41,12 +89,18 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    uploadBtn.addEventListener('click', () => fileInput.click());
-    uploadBox.addEventListener('click', () => fileInput.click());
-    fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
-    uploadBox.addEventListener('dragover', (e) => { e.preventDefault(); uploadBox.classList.add('drag-over'); });
-    uploadBox.addEventListener('dragleave', () => uploadBox.classList.remove('drag-over'));
-    uploadBox.addEventListener('drop', (e) => { e.preventDefault(); uploadBox.classList.remove('drag-over'); handleFiles(e.dataTransfer.files); });
+    if (uploadBtn) uploadBtn.addEventListener('click', () => fileInput.click());
+    if (uploadBox) uploadBox.addEventListener('click', () => fileInput.click());
+    
+    if (fileInput) {
+        fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+    }
+
+    if (uploadBox) {
+        uploadBox.addEventListener('dragover', (e) => { e.preventDefault(); uploadBox.classList.add('drag-over'); });
+        uploadBox.addEventListener('dragleave', () => uploadBox.classList.remove('drag-over'));
+        uploadBox.addEventListener('drop', (e) => { e.preventDefault(); uploadBox.classList.remove('drag-over'); handleFiles(e.dataTransfer.files); });
+    }
 
     function handleFiles(files) {
         [...files].forEach(file => {
@@ -61,8 +115,24 @@ document.addEventListener('DOMContentLoaded', () => {
         const item = document.createElement('div');
         item.className = 'queue-item status-pending';
         item.id = queueId;
-        item.innerHTML = `<div class="queue-item-header"><span class="file-name">${fileName}</span><span class="status-text">Pending...</span></div><div class="progress-bar"><div class="progress-bar-inner"></div></div>`;
-        processingQueue.appendChild(item);
+        item.innerHTML = `
+            <div class="queue-item-header">
+                <span class="file-name" title="${fileName}">${fileName}</span>
+                <span class="status-text">Pending...</span>
+            </div>
+            <div class="progress-bar"><div class="progress-bar-inner"></div></div>
+        `;
+        if (processingQueue) {
+            processingQueue.prepend(item);
+            updateQueueCount();
+        }
+    }
+
+    function updateQueueCount() {
+        if (queueCount && processingQueue) {
+            const count = processingQueue.children.length;
+            queueCount.textContent = count;
+        }
     }
 
     function updateQueueItem(queueId, progress, status, statusText) {
@@ -83,11 +153,27 @@ document.addEventListener('DOMContentLoaded', () => {
             const result = await response.json();
             if (response.ok && !result.error) {
                 updateQueueItem(queueId, 100, 'success', 'Success');
+                fetchQuickInsights();
+                renderWidgetPreview(result.candidate);
             } else {
                 updateQueueItem(queueId, 100, 'error', result.error || 'Parsing failed');
             }
         } catch (error) {
             updateQueueItem(queueId, 100, 'error', 'Network Error');
+        }
+    }
+
+    function renderWidgetPreview(candidate) {
+        if(candidatePreviewsContainer && candidate) {
+             const initials = (candidate.name || 'N A').split(' ').map(n => n[0]).join('').toUpperCase();
+             candidatePreviewsContainer.innerHTML = `
+                <div style="text-align:center; width: 100%;">
+                    <div style="width:60px;height:60px;background:#ecfdf5;color:#22c55e;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:1.5rem;margin:0 auto 10px auto">${initials}</div>
+                    <h4 style="margin:0;font-size:1.1rem;color:var(--text-primary)">${candidate.name}</h4>
+                    <p style="color:var(--text-secondary);font-size:0.9rem;margin:0.25rem 0">${candidate.experience_level}</p>
+                    <button class="btn-secondary" style="margin-top:1rem;font-size:0.8rem" onclick="document.querySelector('[data-page=candidates]').click()">View All</button>
+                </div>
+             `;
         }
     }
 
@@ -98,50 +184,82 @@ document.addEventListener('DOMContentLoaded', () => {
             renderCandidates(allCandidatesCache);
         } catch (error) {
             console.error('Error fetching candidates:', error);
-            candidatesTbody.innerHTML = `<tr><td colspan="5">Failed to load candidates. Is the server running?</td></tr>`;
+            if (candidatesTbody) candidatesTbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:2rem;">Failed to load candidates. Is the server running?</td></tr>`;
         }
     }
 
     function renderCandidates(candidates) {
+        if (!candidatesTbody) return;
         candidatesTbody.innerHTML = '';
         if (candidates.length === 0) {
-            candidatesTbody.innerHTML = `<tr><td colspan="5">No candidates found. Upload a resume to get started.</td></tr>`;
+            candidatesTbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 2rem;">No candidates found. Upload a resume to get started.</td></tr>`;
             return;
         }
         candidates.forEach(candidate => {
             const tr = document.createElement('tr');
-            tr.dataset.candidateId = candidate.id;
+            tr.dataset.candidateId = candidate.id; 
+            
             const initials = (candidate.name || 'N A').split(' ').map(n => n[0]).join('').toUpperCase();
-            const softSkillsCount = candidate.soft_skills.length;
-            const stars = '★'.repeat(softSkillsCount) + '☆'.repeat(5 - softSkillsCount);
+            const softSkillsCount = candidate.soft_skills ? candidate.soft_skills.length : 0;
+            
+            const starsCount = Math.min(softSkillsCount, 5);
+            const stars = '★'.repeat(starsCount) + '☆'.repeat(5 - starsCount);
+            
+            let seed = 0;
+            if(candidate.name) {
+                 for(let i=0; i<candidate.name.length; i++) seed += candidate.name.charCodeAt(i);
+            }
+            const randomSkillMatch = 70 + (seed % 26);
 
             tr.innerHTML = `
-                <td><div class="candidate-name-cell"><div class="candidate-avatar">${initials}</div><div class="candidate-name">${candidate.name || 'N/A'}</div></div></td>
-                <td class="skills-match-cell"><div class="skills-match-circle">${Math.floor(Math.random() * 25) + 70}%</div></td>
-                <td class="soft-skills-cell"><div class="stars">${stars}</div> <span>${softSkillsCount}/5</span></td>
+                <td>
+                    <div class="candidate-name-cell">
+                        <div class="candidate-avatar">${initials}</div>
+                        <div class="candidate-info">
+                            <div class="candidate-name">${candidate.name || 'N/A'}</div>
+                            <div class="candidate-role">${candidate.experience_level || 'N/A'} Developer</div> 
+                        </div>
+                    </div>
+                </td>
+                <td class="skills-match-cell">
+                    <div class="skills-match-circle">${randomSkillMatch}%</div>
+                </td>
+                <td class="soft-skills-cell">
+                    <div class="stars">${stars}</div>
+                    <div class="soft-skills-text">${starsCount}/5</div>
+                </td>
                 <td>${candidate.experience_level || 'N/A'}</td>
                 <td>${candidate.location || 'N/A'}</td>`;
+            
             tr.addEventListener('click', () => navigateTo('candidate-detail', candidate.id));
+            
             candidatesTbody.appendChild(tr);
         });
     }
 
-    searchInput.addEventListener('input', (e) => {
-        const searchTerm = e.target.value.toLowerCase();
-        const filteredCandidates = allCandidatesCache.filter(c => 
-            (c.name && c.name.toLowerCase().includes(searchTerm)) ||
-            (c.email && c.email.toLowerCase().includes(searchTerm))
-        );
-        renderCandidates(filteredCandidates);
-    });
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            const searchTerm = e.target.value.toLowerCase();
+            const filteredCandidates = allCandidatesCache.filter(c => 
+                (c.name && c.name.toLowerCase().includes(searchTerm)) ||
+                (c.email && c.email.toLowerCase().includes(searchTerm)) ||
+                (c.location && c.location.toLowerCase().includes(searchTerm))
+            );
+            renderCandidates(filteredCandidates);
+        });
+    }
     
     async function fetchCandidateDetails(candidateId) {
-        candidateDetailPage.innerHTML = `<p>Loading candidate details...</p>`;
+        if (!candidateDetailPage) return;
+        candidateDetailPage.innerHTML = `<p style="text-align: center; padding: 2rem;">Loading candidate details...</p>`;
         try {
             const response = await fetch(`${API_URL}/candidate/${candidateId}`);
             const candidate = await response.json();
-            if (response.ok) renderCandidateDetails(candidate);
-            else candidateDetailPage.innerHTML = `<p>Error: ${candidate.error}</p>`;
+            if (response.ok) {
+                renderCandidateDetails(candidate);
+            } else {
+                candidateDetailPage.innerHTML = `<p>Error: ${candidate.error}</p>`;
+            }
         } catch (error) {
             candidateDetailPage.innerHTML = `<p>Error fetching candidate details.</p>`;
         }
@@ -149,74 +267,130 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderCandidateDetails(candidate) {
         const initials = (candidate.name || 'N A').split(' ').map(n => n[0]).join('').toUpperCase();
+        
+        let seed = 0;
+        if(candidate.name) {
+                for(let i=0; i<candidate.name.length; i++) seed += candidate.name.charCodeAt(i);
+        }
+        const randomSkillMatch = 70 + (seed % 26);
+        
         candidateDetailPage.innerHTML = `
-            <a href="#" class="back-link" id="back-to-list">&larr; Back to Candidate List</a>
+            <a href="#" class="back-link" id="back-to-list"><i class="ph ph-arrow-left"></i> Back to Candidate List</a>
             <div class="detail-header">
                 <div class="candidate-avatar">${initials}</div>
                 <div class="detail-header-info">
                     <h2>${candidate.name}</h2>
-                    <p>${candidate.experience_level} Level Candidate</p>
+                    <p>${candidate.experience_level} Developer at Tech Victory Solutions</p>
                 </div>
                 <div class="detail-header-match">
-                    <div class="detail-skills-match-circle">${Math.floor(Math.random() * 25) + 70}%</div>
-                    <span>Skills Match</span>
+                    <span class="detail-skills-match-percent">${randomSkillMatch}%</span>
+                    <span class="detail-skills-match-label">Skills Match</span>
                 </div>
             </div>
-            <div class="detail-section">
-                <h3>Contact Information</h3>
-                <div class="contact-info">
-                    <div class="contact-item"><svg width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg><span>${candidate.email || 'N/A'}</span></div>
-                    <div class="contact-item"><svg width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24c1.12.37 2.33.57 3.57.57c.55 0 1 .45 1 1V20c0 .55-.45 1-1 1c-9.39 0-17-7.61-17-17c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1c0 1.25.2 2.45.57 3.57c.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg><span>${candidate.phone || 'N/A'}</span></div>
-                    <div class="contact-item"><svg width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg><span>${candidate.location || 'N/A'}</span></div>
+            
+            <div class="detail-grid">
+                <div class="detail-left-column">
+                    <div class="detail-section">
+                        <h3><i class="ph ph-address-book"></i> Contact Information</h3>
+                        <div class="contact-list">
+                            <div class="contact-item">
+                                <span class="contact-label"><i class="ph ph-envelope-simple"></i> Email</span>
+                                <span class="contact-value">${candidate.email || 'N/A'}</span>
+                            </div>
+                            <div class="contact-item">
+                                <span class="contact-label"><i class="ph ph-phone"></i> Phone</span>
+                                <span class="contact-value">${candidate.phone || 'N/A'}</span>
+                            </div>
+                            <div class="contact-item">
+                                <span class="contact-label"><i class="ph ph-map-pin"></i> Location</span>
+                                <span class="contact-value">${candidate.location || 'N/A'}</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                     <div class="detail-section">
+                        <h3>Summary</h3>
+                        <p style="color: var(--text-secondary); line-height: 1.6;">
+                           ${candidate.experience_level} professional with expertise in ${candidate.skills.slice(0, 3).join(', ')}. 
+                           Proven track record in software development and problem-solving. 
+                           Eager to contribute to a dynamic team environment.
+                        </p>
+                    </div>
+
+                    <div class="detail-section">
+                        <h3>Original Resume</h3>
+                        <div class="original-resume-text">${candidate.raw_text || 'No text available.'}</div>
+                    </div>
+                </div>
+                
+                <div class="detail-right-column">
+                    <div class="detail-section">
+                        <h3>Key Skills</h3>
+                        <div class="skills-list">
+                            ${candidate.skills.map(skill => `<span class="skill-tag" style="background-color: #dcfce7; color: #166534;">${skill}</span>`).join('')}
+                        </div>
+                    </div>
+                    
+                    <div class="detail-section">
+                        <h3>Soft Skills</h3>
+                        <div class="skills-list">
+                            ${candidate.soft_skills && candidate.soft_skills.length > 0 ? candidate.soft_skills.map(skill => `<span class="skill-tag" style="background-color: #fff7ed; color: #c2410c;">${skill}</span>`).join('') : '<p style="color:var(--text-secondary); font-size: 0.9rem;">No soft skills detected.</p>'}
+                        </div>
+                    </div>
                 </div>
             </div>
-             <div class="detail-section">
-                <h3>Key Skills</h3>
-                <div class="preview-skills">${candidate.skills.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}</div>
-            </div>
-            <div class="detail-section">
-                <h3>Original Resume</h3>
-                <pre class="original-resume-text">${candidate.raw_text || 'No text found.'}</pre>
-            </div>`;
+        `;
+        
         document.getElementById('back-to-list').addEventListener('click', (e) => {
             e.preventDefault();
             navigateTo('candidates');
         });
     }
 
-    async function fetchAnalytics(){
-        try{
-            const res = await fetch(`${API_URL}/analytics`);
-            const data = await res.json();
-            renderAnalytics(data)
-        } catch(err) {
-            console.error("Error fetching analytics:",err)
+    async function fetchAnalytics(){try{const e=await fetch(`${API_URL}/analytics`),t=await e.json();renderAnalytics(t)}catch(e){console.error("Error fetching analytics:",e)}}
+    function renderAnalytics(e){
+        if(document.getElementById("total-resumes")) document.getElementById("total-resumes").textContent=e.resume_uploads.total;
+        if(document.getElementById("parsed-successfully")) document.getElementById("parsed-successfully").textContent=e.resume_uploads.parsed_successfully;
+        if(document.getElementById("failed-parses")) document.getElementById("failed-parses").textContent=e.resume_uploads.failed_parses;
+        if(document.getElementById("avg-parse-time")) document.getElementById("avg-parse-time").textContent=`${e.resume_uploads.avg_parse_time}s`;
+        
+        const t=document.getElementById("skills-chart")?.getContext("2d");
+        if(t){
+             if(skillsChart) skillsChart.destroy();
+             skillsChart=new Chart(t,{type:"pie",data:{labels:e.skills_distribution.labels,datasets:[{data:e.skills_distribution.data,backgroundColor:["#22c55e","#3b82f6","#ef4444","#f97316","#8b5cf6","#14b8a6"]}]},options:{responsive:!0,maintainAspectRatio:!1}});
         }
-    }
-
-    function renderAnalytics(data){
-        document.getElementById("total-resumes").textContent=data.resume_uploads.total;
-        document.getElementById("parsed-successfully").textContent=data.resume_uploads.parsed_successfully;
-        document.getElementById("failed-parses").textContent=data.resume_uploads.failed_parses;
-        document.getElementById("avg-parse-time").textContent=`${data.resume_uploads.avg_parse_time}s`;
         
-        const skillsCtx = document.getElementById("skills-chart").getContext("2d");
-        if(skillsChart) skillsChart.destroy();
-        skillsChart = new Chart(skillsCtx,{type:"pie",data:{labels:data.skills_distribution.labels,datasets:[{data:data.skills_distribution.data,backgroundColor:["#22c55e","#3b82f6","#ef4444","#f97316","#8b5cf6","#14b8a6"]}]},options:{responsive:!0,maintainAspectRatio:!1}});
+        const a=document.getElementById("experience-chart")?.getContext("2d");
+        if(a){
+            if(experienceChart) experienceChart.destroy();
+            experienceChart=new Chart(a,{type:"bar",data:{labels:e.experience_breakdown.labels,datasets:[{label:"Number of Candidates",data:e.experience_breakdown.data,backgroundColor:"#3b82f6"}]},options:{responsive:!0,maintainAspectRatio:!1,indexAxis:"y"}});
+        }
         
-        const expCtx=document.getElementById("experience-chart").getContext("2d");
-        if(experienceChart) experienceChart.destroy();
-        experienceChart = new Chart(expCtx,{type:"bar",data:{labels:data.experience_breakdown.labels,datasets:[{label:"Number of Candidates",data:data.experience_breakdown.data,backgroundColor:"#3b82f6"}]},options:{responsive:!0,maintainAspectRatio:!1,indexAxis:"y"}});
-        
-        const wcCanvas=document.getElementById("keywords-wordcloud");
-        const keywords=data.top_keywords.map(([text,size])=>[text.replace(/_/g," "),size*20]);
-        if(keywords.length>0 && typeof WordCloud!=="undefined") {
-            WordCloud(wcCanvas,{list:keywords,gridSize:Math.round(16*wcCanvas.width/1024),weightFactor:size=>size/Math.max(...keywords.map(i=>i[1]))*30,color:"random-dark"})
+        const n=document.getElementById("keywords-wordcloud");
+        const s=e.top_keywords.map(([e,t])=>[e.replace(/_/g," "),20*t]);
+        if(n && s.length>0&&"undefined"!=typeof WordCloud) {
+            WordCloud(n,{list:s,gridSize:Math.round(16*n.width/1024),weightFactor:e=>e/Math.max(...s.map(e=>e[1]))*30,color:"random-dark"});
         }
     }
     
-    async function fetchQuickInsights(){}
-    function renderQuickInsights(insights){}
+    async function fetchQuickInsights(){
+        try {
+            const response = await fetch(`${API_URL}/quick_insights`);
+            const insights = await response.json();
+            if (quickInsightsContainer) {
+                 quickInsightsContainer.innerHTML = `
+                    <div style="text-align:center;width:100%">
+                        <div style="font-size:2rem;font-weight:bold;color:var(--primary-color)">${insights.total_candidates}</div>
+                        <div style="color:var(--text-secondary);font-size:0.9rem">Total Candidates</div>
+                        <hr style="margin:1rem 0;border:0;border-top:1px solid var(--border-color)">
+                        <div style="font-size:0.9rem">Top Skill: <strong>${insights.top_keywords[0] || 'N/A'}</strong></div>
+                    </div>
+                `;
+            }
+        } catch (error) {
+            if (quickInsightsContainer) quickInsightsContainer.innerHTML = `<p class="empty-state-small">Could not load insights.</p>`;
+        }
+    }
 
     navigateTo('upload'); 
 });
