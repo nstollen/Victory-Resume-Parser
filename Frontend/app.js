@@ -26,6 +26,183 @@ document.addEventListener('DOMContentLoaded', () => {
     const profileDropdown = document.getElementById('profile-dropdown');
     const themeToggle = document.getElementById('theme-toggle');
 
+    // Enhanced Job Classification Display Function
+    function displayMLClassification(mlPrediction) {
+        if (!mlPrediction || !mlPrediction.category) return '';
+        
+        const confidencePercent = Math.round(mlPrediction.confidence * 100);
+        const category = mlPrediction.category;
+        
+        // Enhanced category color mapping with professional colors
+        const categoryColors = {
+            'Data Science': { bg: '#ecfdf5', text: '#065f46', border: '#10b981', icon: '📊' },
+            'HR': { bg: '#fffbeb', text: '#92400e', border: '#f59e0b', icon: '👥' },
+            'Advocate': { bg: '#eff6ff', text: '#1e40af', border: '#3b82f6', icon: '⚖️' },
+            'Arts': { bg: '#faf5ff', text: '#7c3aed', border: '#8b5cf6', icon: '🎨' },
+            'Engineering': { bg: '#f0f9ff', text: '#0369a1', border: '#0ea5e9', icon: '⚙️' },
+            'Business': { bg: '#fef7ff', text: '#86198f', border: '#a855f7', icon: '💼' },
+            'Healthcare': { bg: '#f0fdf4', text: '#166534', border: '#22c55e', icon: '🏥' },
+            'Unknown': { bg: '#f8fafc', text: '#475569', border: '#94a3b8', icon: '🔍' }
+        };
+        
+        const colors = categoryColors[category] || categoryColors['Unknown'];
+        
+        return `
+            <div class="ml-classification-featured" style="
+                background: linear-gradient(135deg, ${colors.bg} 0%, #ffffff 100%);
+                border: 2px solid ${colors.border};
+                border-radius: 16px;
+                padding: 2rem;
+                margin: 2rem 0;
+                box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+                position: relative;
+                overflow: hidden;
+            ">
+                <!-- Decorative corner accent -->
+                <div style="
+                    position: absolute;
+                    top: 0;
+                    right: 0;
+                    width: 120px;
+                    height: 120px;
+                    background: ${colors.border}15;
+                    border-radius: 0 0 0 100%;
+                "></div>
+                
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; position: relative; z-index: 2;">
+                    <div style="display: flex; align-items: center; gap: 1rem;">
+                        <div style="
+                            width: 60px;
+                            height: 60px;
+                            background: ${colors.border};
+                            border-radius: 16px;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            color: white;
+                            font-size: 1.5rem;
+                            box-shadow: 0 4px 12px ${colors.border}40;
+                        ">
+                            ${colors.icon}
+                        </div>
+                        <div>
+                            <div style="font-weight: 700; font-size: 1.3rem; color: ${colors.text}; margin-bottom: 0.25rem;">
+                                Job Classification
+                            </div>
+                            <div style="font-size: 0.95rem; color: #64748b; font-weight: 500;">
+                                Powered by Machine Learning
+                            </div>
+                        </div>
+                    </div>
+                    <div style="
+                        background: white;
+                        padding: 0.75rem 1.5rem;
+                        border-radius: 12px;
+                        font-weight: 800;
+                        font-size: 1.3rem;
+                        color: ${colors.text};
+                        border: 2px solid ${colors.border};
+                        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                    ">
+                        ${confidencePercent}% Confidence
+                    </div>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr auto; gap: 2rem; align-items: center; position: relative; z-index: 2;">
+                    <div>
+                        <div style="font-size: 0.9rem; color: #64748b; margin-bottom: 0.5rem; font-weight: 600;">
+                            PREDICTED ROLE CATEGORY
+                        </div>
+                        <div style="font-size: 1.8rem; font-weight: 800; color: ${colors.text}; line-height: 1.2;">
+                            ${category}
+                        </div>
+                        <div style="font-size: 0.9rem; color: #64748b; margin-top: 0.5rem;">
+                            Based on resume content analysis
+                        </div>
+                    </div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 0.8rem; color: #64748b; margin-bottom: 0.75rem; font-weight: 600;">
+                            MODEL CONFIDENCE
+                        </div>
+                        <div style="
+                            width: 100px;
+                            height: 100px;
+                            border-radius: 50%;
+                            background: conic-gradient(${colors.border} ${confidencePercent}%, #e2e8f0 0%);
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            position: relative;
+                            margin: 0 auto;
+                            box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+                        ">
+                            <div style="
+                                width: 80px;
+                                height: 80px;
+                                background: white;
+                                border-radius: 50%;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                font-weight: 800;
+                                font-size: 1.1rem;
+                                color: ${colors.text};
+                            ">
+                                ${confidencePercent}%
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="
+                    display: flex;
+                    gap: 0.75rem;
+                    margin-top: 1.5rem;
+                    flex-wrap: wrap;
+                    position: relative;
+                    z-index: 2;
+                ">
+                    <div style="
+                        background: rgba(255,255,255,0.8);
+                        padding: 0.6rem 1rem;
+                        border-radius: 20px;
+                        font-size: 0.85rem;
+                        font-weight: 700;
+                        color: ${colors.text};
+                        border: 1px solid ${colors.border};
+                        backdrop-filter: blur(10px);
+                    ">
+                        🧠 Smart Analysis
+                    </div>
+                    <div style="
+                        background: rgba(255,255,255,0.8);
+                        padding: 0.6rem 1rem;
+                        border-radius: 20px;
+                        font-size: 0.85rem;
+                        font-weight: 700;
+                        color: ${colors.text};
+                        border: 1px solid ${colors.border};
+                        backdrop-filter: blur(10px);
+                    ">
+                        ⚡ Real-time Processing
+                    </div>
+                    <div style="
+                        background: rgba(255,255,255,0.8);
+                        padding: 0.6rem 1rem;
+                        border-radius: 20px;
+                        font-size: 0.85rem;
+                        font-weight: 700;
+                        color: ${colors.text};
+                        border: 1px solid ${colors.border};
+                        backdrop-filter: blur(10px);
+                    ">
+                        🎯 Smart Categorization
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
     if (mobileMenuBtn && mainNav) {
         mobileMenuBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -154,7 +331,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (response.ok && !result.error) {
                 updateQueueItem(queueId, 100, 'success', 'Success');
                 fetchQuickInsights();
-                renderWidgetPreview(result.candidate);
+                renderWidgetPreview(result.candidate, result.ml_prediction);
             } else {
                 updateQueueItem(queueId, 100, 'error', result.error || 'Parsing failed');
             }
@@ -163,15 +340,58 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function renderWidgetPreview(candidate) {
+    function renderWidgetPreview(candidate, mlPrediction) {
         if(candidatePreviewsContainer && candidate) {
              const initials = (candidate.name || 'N A').split(' ').map(n => n[0]).join('').toUpperCase();
+             
+             // Enhanced ML preview with professional styling
+             const mlHtml = mlPrediction ? `
+                 <div style="
+                     background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);
+                     border-radius: 12px;
+                     padding: 1rem;
+                     margin: 1rem 0;
+                     border-left: 4px solid #22c55e;
+                     box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+                 ">
+                     <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                         <div style="font-size: 1.1rem;">🧠</div>
+                         <div style="font-weight: 700; color: #166534; font-size: 0.9rem;">
+                             Job Classification
+                         </div>
+                     </div>
+                     <div style="display: flex; justify-content: space-between; align-items: center;">
+                         <div>
+                             <div style="font-weight: 600; color: #065f46; font-size: 1rem;">
+                                 ${mlPrediction.category}
+                             </div>
+                             <div style="font-size: 0.8rem; color: #64748b;">
+                                 Machine Learning Analysis
+                             </div>
+                         </div>
+                         <div style="
+                             background: #22c55e;
+                             color: white;
+                             padding: 0.4rem 0.8rem;
+                             border-radius: 20px;
+                             font-weight: 700;
+                             font-size: 0.8rem;
+                         ">
+                             ${Math.round(mlPrediction.confidence * 100)}%
+                         </div>
+                     </div>
+                 </div>
+             ` : '';
+             
              candidatePreviewsContainer.innerHTML = `
                 <div style="text-align:center; width: 100%;">
-                    <div style="width:60px;height:60px;background:#ecfdf5;color:#22c55e;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:1.5rem;margin:0 auto 10px auto">${initials}</div>
-                    <h4 style="margin:0;font-size:1.1rem;color:var(--text-primary)">${candidate.name}</h4>
-                    <p style="color:var(--text-secondary);font-size:0.9rem;margin:0.25rem 0">${candidate.experience_level}</p>
-                    <button class="btn-secondary" style="margin-top:1rem;font-size:0.8rem" onclick="document.querySelector('[data-page=candidates]').click()">View All</button>
+                    <div style="width:60px;height:60px;background:#ecfdf5;color:#22c55e;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:1.5rem;margin:0 auto 10px auto; box-shadow: 0 4px 12px rgba(34, 197, 94, 0.2);">${initials}</div>
+                    <h4 style="margin:0;font-size:1.1rem;color:var(--text-primary); font-weight: 700;">${candidate.name}</h4>
+                    <p style="color:var(--text-secondary);font-size:0.9rem;margin:0.25rem 0; font-weight: 500;">${candidate.experience_level}</p>
+                    ${mlHtml}
+                    <button class="btn-primary" style="margin-top:1rem;font-size:0.8rem; font-weight: 600; padding: 0.6rem 1.2rem;" onclick="document.querySelector('[data-page=candidates]').click()">
+                        View All Candidates
+                    </button>
                 </div>
              `;
         }
@@ -211,13 +431,52 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const randomSkillMatch = 70 + (seed % 26);
 
+            // Enhanced ML Category Badge with professional styling
+            const categoryColors = {
+                'Data Science': { bg: '#dcfce7', text: '#166534', border: '#22c55e' },
+                'HR': { bg: '#fef3c7', text: '#92400e', border: '#f59e0b' },
+                'Advocate': { bg: '#dbeafe', text: '#1e40af', border: '#3b82f6' },
+                'Arts': { bg: '#fae8ff', text: '#86198f', border: '#a855f7' },
+                'Engineering': { bg: '#e0f2fe', text: '#0369a1', border: '#0ea5e9' },
+                'Business': { bg: '#f3e8ff', text: '#7c3aed', border: '#8b5cf6' },
+                'Healthcare': { bg: '#dcfce7', text: '#166534', border: '#22c55e' }
+            };
+            
+            const category = candidate.category || 'Unknown';
+            const colors = categoryColors[category] || { bg: '#f3f4f6', text: '#6b7280', border: '#9ca3af' };
+            const confidence = candidate.confidence_score ? Math.round(candidate.confidence_score * 100) : 0;
+
+            const mlBadge = candidate.category ? `
+                <div class="ml-category-badge" style="
+                    background: ${colors.bg};
+                    color: ${colors.text};
+                    border: 1px solid ${colors.border};
+                    border-radius: 20px;
+                    padding: 0.4rem 0.8rem;
+                    font-size: 0.75rem;
+                    font-weight: 700;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.3rem;
+                    margin-top: 0.25rem;
+                    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                ">
+                    <span>🧠</span>
+                    ${category}
+                    ${confidence > 0 ? `<span style="opacity: 0.8; font-size: 0.7rem;">${confidence}%</span>` : ''}
+                </div>
+            ` : '';
+
             tr.innerHTML = `
                 <td>
                     <div class="candidate-name-cell">
                         <div class="candidate-avatar">${initials}</div>
                         <div class="candidate-info">
-                            <div class="candidate-name">${candidate.name || 'N/A'}</div>
-                            <div class="candidate-role">${candidate.experience_level || 'N/A'} Developer</div> 
+                            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                <div class="candidate-name">${candidate.name || 'N/A'}</div>
+                            </div>
+                            <div class="candidate-role">${candidate.experience_level || 'N/A'} Developer</div>
+                            ${mlBadge}
                         </div>
                     </div>
                 </td>
@@ -243,7 +502,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const filteredCandidates = allCandidatesCache.filter(c => 
                 (c.name && c.name.toLowerCase().includes(searchTerm)) ||
                 (c.email && c.email.toLowerCase().includes(searchTerm)) ||
-                (c.location && c.location.toLowerCase().includes(searchTerm))
+                (c.location && c.location.toLowerCase().includes(searchTerm)) ||
+                (c.category && c.category.toLowerCase().includes(searchTerm))
             );
             renderCandidates(filteredCandidates);
         });
@@ -274,13 +534,22 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const randomSkillMatch = 70 + (seed % 26);
         
+        // Get ML classification HTML
+        const mlClassificationHtml = candidate.category ? displayMLClassification({
+            category: candidate.category,
+            confidence: candidate.confidence_score || 0.8
+        }) : '';
+        
         candidateDetailPage.innerHTML = `
             <a href="#" class="back-link" id="back-to-list"><i class="ph ph-arrow-left"></i> Back to Candidate List</a>
+            
+            ${mlClassificationHtml}
+            
             <div class="detail-header">
                 <div class="candidate-avatar">${initials}</div>
                 <div class="detail-header-info">
                     <h2>${candidate.name}</h2>
-                    <p>${candidate.experience_level} Developer at Tech Victory Solutions</p>
+                    <p>${candidate.experience_level} ${candidate.category || 'Professional'} at Tech Victory Solutions</p>
                 </div>
                 <div class="detail-header-match">
                     <span class="detail-skills-match-percent">${randomSkillMatch}%</span>
@@ -311,7 +580,7 @@ document.addEventListener('DOMContentLoaded', () => {
                      <div class="detail-section">
                         <h3>Summary</h3>
                         <p style="color: var(--text-secondary); line-height: 1.6;">
-                           ${candidate.experience_level} professional with expertise in ${candidate.skills.slice(0, 3).join(', ')}. 
+                           ${candidate.experience_level} ${candidate.category ? candidate.category.toLowerCase() : 'professional'} with expertise in ${candidate.skills.slice(0, 3).join(', ')}. 
                            Proven track record in software development and problem-solving. 
                            Eager to contribute to a dynamic team environment.
                         </p>
