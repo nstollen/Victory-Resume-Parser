@@ -2,6 +2,9 @@ import os
 import io
 import time
 import random
+import re
+import joblib
+import numpy as np
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 from werkzeug.utils import secure_filename
@@ -21,6 +24,41 @@ app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(instance_pat
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 init_db(app)
+
+# Load ML Model for Resume Classification - UPDATED PATH
+try:
+    ml_model = joblib.load('training/simplified_resume_classifier.pkl')
+    vectorizer = joblib.load('training/simplified_vectorizer.pkl')
+    print("✓ ML Model loaded successfully!")
+    print(f"✓ Model type: {type(ml_model)}")
+except Exception as e:
+    print(f"✗ Error loading ML model: {e}")
+    ml_model = None
+    vectorizer = None
+
+def clean_resume_text(text):
+    """Clean text same as during model training"""
+    if isinstance(text, str):
+        text = re.sub(r'\s+', ' ', text)
+        text = re.sub(r'[^a-zA-Z0-9\s]', ' ', text)
+        text = text.lower()
+        return text.strip()
+    return ""
+
+def predict_resume_category(text):
+    """Predict resume category using ML model"""
+    if ml_model is None or vectorizer is None:
+        return "Unknown", 0.0
+    
+    try:
+        clean_text = clean_resume_text(text)
+        text_vectorized = vectorizer.transform([clean_text])
+        prediction = ml_model.predict(text_vectorized)[0]
+        confidence = ml_model.predict_proba(text_vectorized).max()
+        return prediction, round(float(confidence), 3)
+    except Exception as e:
+        print(f"Prediction error: {e}")
+        return "Unknown", 0.0
 
 @app.route('/')
 def index():
@@ -51,6 +89,12 @@ def upload_resume():
             if parsed_data and not parsed_data.get("error"):
                 time.sleep(random.uniform(0.5, 1.5))
                 
+                # PREDICT CATEGORY USING ML MODEL
+                raw_text = parsed_data.get('raw_text', '')
+                predicted_category, confidence = predict_resume_category(raw_text)
+                
+                print(f"🎯 ML Prediction: {predicted_category} (Confidence: {confidence})")
+                
                 new_candidate = Candidate(
                     name=parsed_data.get('name', 'N/A'),
                     email=parsed_data.get('contact', {}).get('email'),
@@ -59,7 +103,9 @@ def upload_resume():
                     skills=','.join(parsed_data.get('skills', [])),
                     soft_skills=','.join(parsed_data.get('soft_skills', [])),
                     experience_level=parsed_data.get('experience_level', 'Undetermined'),
-                    raw_text=parsed_data.get('raw_text', '')
+                    raw_text=raw_text,
+                    category=predicted_category,
+                    confidence_score=confidence
                 )
                 db.session.add(new_candidate)
                 db.session.commit()
@@ -70,7 +116,11 @@ def upload_resume():
 
                 return jsonify({
                     "message": "Resume parsed successfully",
-                    "candidate": new_candidate.to_dict()
+                    "candidate": new_candidate.to_dict(),
+                    "ml_prediction": {
+                        "category": predicted_category,
+                        "confidence": confidence
+                    }
                 })
             else:
                 return jsonify({"error": parsed_data.get("error", "Failed to parse resume")}), 400
@@ -79,7 +129,6 @@ def upload_resume():
             return jsonify({"error": f"Server error during processing: {str(e)}"}), 500
 
     return jsonify({"error": "An unknown error occurred"}), 500
-
 
 @app.route('/candidates', methods=['GET'])
 def get_candidates():
@@ -101,7 +150,6 @@ def get_candidate_details(candidate_id):
     except Exception as e:
         print(f"Error retrieving candidate details: {e}")
         return jsonify({"error": str(e)}), 500
-        
 
 @app.route('/analytics', methods=['GET'])
 def get_analytics():
