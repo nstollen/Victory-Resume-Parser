@@ -27,3 +27,5 @@ Database: PostgreSQL or MongoDB
 
 Integration: REST API
 - The backend and frontend communicate through a REST API. The backend, built with Python (Flask/Django), exposes endpoints (e.g., /parse_resume) that the frontend (React/Vue.js) can call. The frontend sends the resume file to the API, which processes it and returns a JSON object containing the extracted information. This design allows for a clean separation of concerns and makes future scaling and integration with other systems (like an ATS) much easier.
+
+Video Demo: https://drive.google.com/file/d/1umkp2wO3sXAi75FJnjjEp1JBe00-RX8J/view?usp=sharing
